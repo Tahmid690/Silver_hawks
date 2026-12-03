@@ -7,86 +7,89 @@
  * Time: 
  * Status: 
  */
-const int mod=1000000007;
-const int N=200005;
- 
-int n,v[N],q;
-vector<int> g[N];
- 
-struct segtree{
-  int st[4*N]={0};
-  void update(int idx, int val) {
-    st[idx += n] = val;
-    for (idx /= 2; idx; idx /= 2) st[idx] = max(st[2 * idx], st[2 * idx + 1]);
-  }
-  int query(int lo, int hi) {
-    int ra = 0, rb = 0;
-    for (lo += n, hi += n + 1; lo < hi; lo /= 2, hi /= 2) {
-      if (lo & 1) ra = max(ra, st[lo++]);
-      if (hi & 1) rb = max(rb, st[--hi]);
+template <bool VALS_EDGES = false>
+struct HLD {
+    using T = long long;
+    static constexpr T ID = -4e18; // Identity: 0 for sum, -4e18 for max
+    static T merge(T a, T b) { return max(a,b); } // Operation: a + b, max(a, b), etc.
+
+    int n, timer = 0;
+    vector<vector<int>> adj;
+    vector<int> sz, par, dep, head, in;
+    vector<T> seg;
+
+    HLD(int n) : n(n), adj(n), sz(n), par(n), dep(n), head(n), in(n), seg(2 * n, ID) {}
+
+    void add_edge(int u, int v) {
+        adj[u].push_back(v);
+        adj[v].push_back(u);
     }
-    return max(ra, rb);
-}
-}sg;
- 
- 
- 
-int sz[N],dep[N],par[N];
-void dfs(int x,int p){
-  sz[x]=1;
-  dep[x]=dep[p]+1;
-  par[x]=p;
-  for(auto u:g[x]){
-    if(u==p) continue;
-    dfs(u,x);
-    sz[x]+=sz[u];
-  }
-}
- 
-int matha[N],konchain[N],koi[N];
-int chain_count=1,idx=1;
- 
-void hld(int u,int p){
-  if(!matha[chain_count]) matha[chain_count]=u;
-  konchain[u]=chain_count;
-  koi[u]=idx++;
- 
-  int heavy=-1,siz=-1;
-  for(auto v:g[u]){
-    if(v==p) continue;
-    if(sz[v]>siz){
-      siz=sz[v];
-      heavy=v;
+
+    void dfs_sz(int u, int p) {
+        par[u] = p;
+        sz[u] = 1;
+        if (!adj[u].empty() && adj[u][0] == p) swap(adj[u][0], adj[u].back());
+        for (int &v : adj[u]) {
+            if (v == p) continue;
+            dep[v] = dep[u] + 1;
+            dfs_sz(v, u);
+            sz[u] += sz[v];
+            if (sz[v] > sz[adj[u][0]]) swap(v, adj[u][0]);
+        }
     }
-  }
-  if(heavy!=-1) hld(heavy,u);
- 
-  for(auto v:g[u]){
-    if(v==p || v==heavy) continue;
-    chain_count++;
-    hld(v,u);
-  }
- 
-}
- 
-int path_qry(int u,int v){
-  int ans=0;
-  while(konchain[u]!=konchain[v]){
-    if(dep[matha[konchain[u]]]<dep[matha[konchain[v]]]) swap(u,v);
-    ans=max(ans,sg.query(koi[matha[konchain[u]]],koi[u]));
-    u=par[matha[konchain[u]]];
-  }
-  if(koi[u]>koi[v]) swap(u,v);
-  ans=max(ans,sg.query(koi[u],koi[v]));
-  return ans;
-}
-void node_upd(int u,int x){
-  sg.update(koi[u],x);
-}
- 
-void solve(){
-    dfs(1,0);
-    hld(1,0);
-	node_upd(s,x);
-	path_qry(u,v);
-}
+
+    void dfs_hld(int u, int p) {
+        in[u] = timer++;
+        for (int v : adj[u]) {
+            if (v == p) continue;
+            head[v] = (v == adj[u][0] ? head[u] : v);
+            dfs_hld(v, u);
+        }
+    }
+
+    void build(int root = 0) {
+        head[root] = root;
+        dfs_sz(root, -1);
+        dfs_hld(root, -1);
+    }
+
+    // Iterative Segment Tree: point set & half-open range query [l, r)
+    void seg_set(int p, T val) {
+        for (seg[p += n] = val; p >>= 1;) seg[p] = merge(seg[p << 1], seg[p << 1 | 1]);
+    }
+
+    T seg_query(int l, int r) const {
+        T res = ID;
+        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+            if (l & 1) res = merge(res, seg[l++]);
+            if (r & 1) res = merge(res, seg[--r]);
+        }
+        return res;
+    }
+
+    void update_node(int u, T val) { seg_set(in[u], val); }
+
+    void update_edge(int u, int v, T val) {
+        seg_set(in[dep[u] > dep[v] ? u : v], val);
+    }
+
+    T query_path(int u, int v) const {
+        T res = ID;
+        for (; head[u] != head[v]; v = par[head[v]]) {
+            if (dep[head[u]] > dep[head[v]]) swap(u, v);
+            res = merge(res, seg_query(in[head[v]], in[v] + 1));
+        }
+        if (dep[u] > dep[v]) swap(u, v);
+        return merge(res, seg_query(in[u] + VALS_EDGES, in[v] + 1));
+    }
+
+    T query_subtree(int u) const {
+        return seg_query(in[u] + VALS_EDGES, in[u] + sz[u]);
+    }
+
+    int lca(int u, int v) const {
+        for (; head[u] != head[v]; v = par[head[v]])
+            if (dep[head[u]] > dep[head[v]]) swap(u, v);
+        return dep[u] < dep[v] ? u : v;
+    }
+};

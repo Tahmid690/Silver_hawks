@@ -1,110 +1,55 @@
 /**
- * Author: 
- * Date: 
- * License: 
- * Source: 
- * Description: 
- * Time: 
- * Status: 
+ * Author: chilli
+ * Date: 2019-04-16
+ * License: CC0
+ * Source: based on KACTL's FFT
+ * Description: ntt(a) computes $\hat f(k) = \sum_x a[x] g^{xk}$ for all $k$, where $g=\text{root}^{(mod-1)/N}$.
+ * N must be a power of 2.
+ * Useful for convolution modulo specific nice primes of the form $2^a b+1$,
+ * where the convolution result has size at most $2^a$. For arbitrary modulo, see FFTMod.
+   \texttt{conv(a, b) = c}, where $c[x] = \sum a[i]b[x-i]$.
+   For manual convolution: NTT the inputs, multiply
+   pointwise, divide by n, reverse(start+1, end), NTT back.
+ * Inputs must be in [0, mod).
+ * Time: O(N \log N)
+ * Status: stress-tested
  */
-/**
-Iterative Implementation of Number Theoretic Transform
-Complexity: O(N log N)
+#pragma once
 
-7340033 = 7 * 2^20, G = 3
-645922817 = 77 * 2^23, G = 3
-897581057 = 107 * 2^23, G = 3
-998244353 = 119 * 2^23, G = 3
+#include "../number-theory/ModPow.h"
 
-Author: anachor
-**/
-
-namespace NTT {
-    vector<int> perm, wp[2];
-    const int mod = 998244353, G = 3;    ///G is the primitive root of M
-    int root, inv, N, invN;
-
-    int power(int a, int p) {
-        int ans = 1;
-        while (p) {
-            if (p & 1) ans = (1LL*ans*a)%mod;
-            a = (1LL*a*a)%mod;
-            p >>= 1;
-        }
-        return ans;
-    }
-
-    void precalculate(int n) {
-        assert( (n&(n-1)) == 0 && (mod-1)%n==0);
-        N = n;
-        invN = power(N, mod-2);
-        perm = wp[0] = wp[1] = vector<int>(N);
-
-        perm[0] = 0;
-        for (int k=1; k<N; k<<=1)
-            for (int i=0; i<k; i++) {
-                perm[i] <<= 1;
-                perm[i+k] = 1 + perm[i];
-            }
-
-        root = power(G, (mod-1)/N);
-        inv = power(root, mod-2);
-        wp[0][0]=wp[1][0]=1;
-
-        for (int i=1; i<N; i++) {
-            wp[0][i] = (wp[0][i-1]*1LL*root)%mod;
-            wp[1][i] = (wp[1][i-1]*1LL*inv)%mod;
-        }
-    }
-
-    void fft(vector<int> &v, bool invert = false) {
-        if (v.size() != perm.size())   precalculate(v.size());
-        for (int i=0; i<N; i++)
-            if (i < perm[i])
-                swap(v[i], v[perm[i]]);
-
-        for (int len = 2; len <= N; len *= 2) {
-            for (int i=0, d = N/len; i<N; i+=len) {
-                for (int j=0, idx=0; j<len/2; j++, idx += d) {
-                    int x = v[i+j];
-                    int y = (wp[invert][idx]*1LL*v[i+j+len/2])%mod;
-                    v[i+j] = (x+y>=mod ? x+y-mod : x+y);
-                    v[i+j+len/2] = (x-y>=0 ? x-y : x-y+mod);
-                }
-            }
-        }
-        if (invert) {
-            for (int &x : v) x = (x*1LL*invN)%mod;
-        }
-    }
-
-    vector<int> multiply(vector<int> a, vector<int> b) {
-        int n = 1;
-        while (n < a.size()+ b.size())  n<<=1;
-        a.resize(n);
-        b.resize(n);
-
-        fft(a);
-        fft(b);
-        for (int i=0; i<n; i++) a[i] = (a[i] * 1LL * b[i])%mod;
-        fft(a, true);
-        return a;
-    }
-};
-
-///Solves https://old.yosupo.jp/problem/convolution_mod
-const int M = 998244353;
-int main() {
-    ios::sync_with_stdio(0);
-    cin.tie(0);
-
-    int n, m;
-    cin>>n>>m;
-
-    vector<int> a(n), b(m);
-    for (int i=0; i<n; i++)     cin>>a[i];
-    for (int i=0; i<m; i++)     cin>>b[i];
-    vector<int> c = NTT::multiply(a, b);
-    c.resize(n+m-1);
-    for (int x: c)   cout<<x<<" ";
+const ll mod = (119 << 23) + 1, root = 62; // = 998244353
+// For p < 2^30 there is also e.g. 5 << 25, 7 << 26, 479 << 21
+// and 483 << 21 (same root). The last two are > 10^9.
+typedef vector<ll> vl;
+void ntt(vl &a) {
+	int n = sz(a), L = 31 - __builtin_clz(n);
+	static vl rt(2, 1);
+	for (static int k = 2, s = 2; k < n; k *= 2, s++) {
+		rt.resize(n);
+		ll z[] = {1, modpow(root, mod >> s)};
+		rep(i,k,2*k) rt[i] = rt[i / 2] * z[i & 1] % mod;
+	}
+	vi rev(n);
+	rep(i,0,n) rev[i] = (rev[i / 2] | (i & 1) << L) / 2;
+	rep(i,0,n) if (i < rev[i]) swap(a[i], a[rev[i]]);
+	for (int k = 1; k < n; k *= 2)
+		for (int i = 0; i < n; i += 2 * k) rep(j,0,k) {
+			ll z = rt[j + k] * a[i + j + k] % mod, &ai = a[i + j];
+			a[i + j + k] = ai - z + (z > ai ? mod : 0);
+			ai += (ai + z >= mod ? z - mod : z);
+		}
+}
+vl conv(const vl &a, const vl &b) {
+	if (a.empty() || b.empty()) return {};
+	int s = sz(a) + sz(b) - 1, B = 32 - __builtin_clz(s),
+	    n = 1 << B;
+	int inv = modpow(n, mod - 2);
+	vl L(a), R(b), out(n);
+	L.resize(n), R.resize(n);
+	ntt(L), ntt(R);
+	rep(i,0,n)
+		out[-i & (n - 1)] = (ll)L[i] * R[i] % mod * inv % mod;
+	ntt(out);
+	return {out.begin(), out.begin() + s};
 }
