@@ -8,49 +8,45 @@
  * Status: 
  */
 
-struct node{
-	int sum,prop;
-	node *l,*r;
-	node(): sum(0),prop(0),l(NULL),r(NULL) { }
-};
-struct segtree{
-	
-	void propagate(node *v,int l,int r){
-		v->l->prop=v->prop;
-		v->r->prop=v->prop;
-		int xx=v->prop;
-		v->prop=0;
-		int mid=(l+r)/2;
-		
-		v->l->sum=(mid-l+1)*xx;
-		v->r->sum=(r-(mid+1)+1)*xx;
-	}
-	void update(node *v,int l,int r,int a,int b,int u){
-		if(b<l || a>r) return;
-		if(l>=a && r<=b){
-			v -> sum = (r-l+1)*u;
-			v -> prop =u;
-			return;
-		}
-		if(v->l==NULL) v->l=new node();
-		if(v->r==NULL) v->r=new node();
-		if(v->prop!=0) propagate(v,l,r);
-		update(v->l,l,(l+r)/2,a,b,u);
-		update(v->r,(l+r)/2 +1,r,a,b,u);
-		v -> sum= v->l->sum + v->r->sum;
-	}
-	int query(node *v,int l,int r,int a,int b){
-		if(r<a || l>b) return 0;
-		if(l>=a && r<=b){
-			return v -> sum;
-		} 
-		if(v->prop!=0) propagate(v,l,r);
-		return query(v->l,l,(l+r)/2,a,b)+query(v->r,(l+r)/2 +1,r,a,b);
-	}
-}sg;
+const int MAXN = 8000005; // ~ 4 * Q * log2(R - L + 1)
+int lc[MAXN], rc[MAXN], tot = 0;
+long long val[MAXN], lazy[MAXN];
 
-void solve(){
-	node *root =new node();
-	sg.update(root,1,1000000005,a,b,1);
-	sg.query(root,1,1000000000,1,1000000005);
+inline void apply(int &u, long long l, long long r, long long v) {
+    if (!u) u = ++tot;
+    val[u] += v * (r - l + 1);
+    lazy[u] += v;
 }
+
+inline void push(int u, long long l, long long r) {
+    if (!lazy[u]) return;
+    long long m = l + (r - l) / 2;
+    apply(lc[u], l, m, lazy[u]);
+    apply(rc[u], m + 1, r, lazy[u]);
+    lazy[u] = 0;
+}
+
+void update(int &u, long long l, long long r, long long ql, long long qr, long long v) {
+    if (!u) u = ++tot;
+    if (ql <= l && r <= qr) { apply(u, l, r, v); return; }
+    push(u, l, r);
+    long long m = l + (r - l) / 2;
+    if (ql <= m) update(lc[u], l, m, ql, qr, v);
+    if (qr > m)  update(rc[u], m + 1, r, ql, qr, v);
+    val[u] = val[lc[u]] + val[rc[u]];
+}
+
+long long query(int u, long long l, long long r, long long ql, long long qr) {
+    if (!u) return 0;
+    if (ql <= l && r <= qr) return val[u];
+    push(u, l, r);
+    long long m = l + (r - l) / 2, res = 0;
+    if (ql <= m) res += query(lc[u], l, m, ql, qr);
+    if (qr > m)  res += query(rc[u], m + 1, r, ql, qr);
+    return res;
+}
+//usage
+const int L = 1, R = 1000000005;
+int root = 0;
+update(root, L, R, p[i], p[i], 1);
+query(root, L, R, a, b);
