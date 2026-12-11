@@ -8,48 +8,38 @@
  * Status: 
  */
 
-class DSUWithRollbacks{
-public:
-    int par[N],siz[N];
-    stack<tuple<int,int,int,int>> history;
+struct RollbackDSU {
+    vector<int> p;
+    vector<pair<int, int>> st;
+    int comps;
 
-    int sets;
-    void init(int n){
-        for(int i=1;i<=n;i++) par[i]=i,siz[i]=1;
-        sets=n;
-    }
+    RollbackDSU(int n) : p(n, -1), comps(n) {}
 
-    int find(int x){
-        while(x!=par[x]) x=par[x];
+    int find(int x) const {
+        while (p[x] >= 0) x = p[x];
         return x;
     }
-    void union_sets(int x,int y){
-        int rootX=find(x);
-        int rootY=find(y);
 
-        if(rootX==rootY){
-            history.push({rootY,par[rootY],siz[rootX],sets});
-            return;
+    int size(int x) const { return -p[find(x)]; }
+    int snap() const { return st.size(); }
+
+    bool unite(int u, int v) {
+        u = find(u); v = find(v);
+        if (u == v) return false;
+        if (p[u] > p[v]) swap(u, v);
+        st.emplace_back(v, p[v]);
+        p[u] += p[v];
+        p[v] = u;
+        comps--;
+        return true;
+    }
+
+    void rollback(int s) {
+        while ((int)st.size() > s) {
+            auto [v, pv] = st.back(); st.pop_back();
+            p[p[v]] -= pv;
+            p[v] = pv;
+            comps++;
         }
-
-        if(siz[rootX]<siz[rootY]) swap(rootX,rootY);
-        history.push({rootY,par[rootY],siz[rootX],sets});
-
-        
-
-        sets--;
-        par[rootY]=rootX;
-        siz[rootX]+=siz[rootY];
     }
-    void rollback(){
-        if(history.empty()) return;
-
-        auto [child,oldPar,oldSiz,setno]=history.top();
-        history.pop();
-
-        sets=setno;
-        siz[find(child)]=oldSiz;
-        par[child]=oldPar;
-        
-    }
-}dsu;
+};
