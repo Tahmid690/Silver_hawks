@@ -92,3 +92,6 @@ void print(Node* t) {
     cout << (char)t->val;
     print(t->r);
 }
+//usage
+range(root, a - 1, b, [](Node* u) { apply_rev(u); });
+range(root, a - 1, b, [&](Node* u) { ans = sum(u); });
