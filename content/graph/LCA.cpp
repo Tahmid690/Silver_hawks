@@ -12,6 +12,7 @@ int tin[N], tout[N], depth[N];
 int up[N][LOGN];
 int timer;
 
+// must be called as dfs_lca(root, root, 0)
 void dfs_lca(int u, int p, int d) {
     depth[u] = d;
     tin[u] = ++timer;
