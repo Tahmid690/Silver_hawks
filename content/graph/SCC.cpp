@@ -7,47 +7,60 @@
  * Time: 
  * Status: 
  */
-vector<int> g[N],r[N];
-stack<int> st;
-int vis[N];
-vector<int> scc[N];
-void dfs1(int x){
-	if(vis[x]) return;
-	vis[x]=1;
-	for(auto u:g[x]){
-		if(!vis[u]) dfs1(u);
-	}
-	st.push(x);
-}
-void dfs2(int x,int mark){
-	if(vis[x]) return;
-	vis[x]=1;
-	scc[mark].pb(x);
-	for(auto u:r[x]){
-		if(!vis[u]) dfs2(u,mark);
-	}
-}
-int a[N];
-void solve(){
-	cin >> n >> m;
-	for(int i=1;i<=m;i++){
-		int u,v;
-		cin >> u >> v;
-		g[u].pb(v);
-		r[v].pb(u);
-	}
-	
-	for(int i=1;i<=n;i++) dfs1(i);
-	memset(vis,0,sizeof vis);
-	int marker=0;
-	while(!st.empty()){
-		int x=st.top();
-		st.pop();
-		if(!vis[x]) dfs2(x,marker++);
-	}
-	cout << marker << endl;
-	for(int i=0;i<marker;i++){
-		for(int j=0;j<scc[i].size();j++){
-		}
-	} 
-}
+struct SCC {
+    int n, timer = 0, scc_cnt = 0;
+    vector<vector<int>> adj;
+    vector<int> tin, low, comp, st;
+
+    SCC(int n) : n(n), adj(n), tin(n, -1), low(n), comp(n, -1) {
+        st.reserve(n);
+    }
+
+    void add_edge(int u, int v) { adj[u].push_back(v); }
+
+    void dfs(int u) {
+        tin[u] = low[u] = timer++;
+        st.push_back(u);
+        for (int v : adj[u]) {
+            if (tin[v] == -1) {
+                dfs(v);
+                low[u] = min(low[u], low[v]);
+            } else if (comp[v] == -1) {
+                low[u] = min(low[u], tin[v]);
+            }
+        }
+        if (low[u] == tin[u]) {
+            while (true) {
+                int v = st.back();
+                st.pop_back();
+                comp[v] = scc_cnt;
+                if (v == u) break;
+            }
+            scc_cnt++;
+        }
+    }
+
+    void run() {
+        for (int i = 0; i < n; i++)
+            if (tin[i] == -1) dfs(i);
+        // Reverse IDs for forward topological order (u -> v implies comp[u] < comp[v])
+        for (int &c : comp) c = scc_cnt - 1 - c;
+    }
+
+    vector<vector<int>> build_dag() {
+        vector<vector<int>> dag(scc_cnt);
+        for (int u = 0; u < n; u++)
+            for (int v : adj[u])
+                if (comp[u] != comp[v])
+                    dag[comp[u]].push_back(comp[v]);
+        for (auto &g : dag) {
+            sort(g.begin(), g.end());
+            g.erase(unique(g.begin(), g.end()), g.end());
+        }
+        return dag;
+    }
+};
+//USAGE
+scc.run();
+vector<vector<int>> groups(scc.scc_cnt);
+for (int i = 0; i < n; i++) groups[scc.comp[i]].push_back(i);
