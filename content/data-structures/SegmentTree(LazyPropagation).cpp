@@ -1,78 +1,97 @@
 /**
- * Author: 
- * Date: 
- * License: 
- * Source: 
- * Description: 
- * Time: 
- * Status: 
+ * Author:
+ * Date:
+ * Description: Lazy Segment Tree (Range Set, Range Add, Range Sum). 1-indexed [1, n].
+ * Time: O(N) build, O(log N) update/query.
  */
-struct segtree{
-	ll tree[4*N],rep[4*N],prop[4*N];
-	void propagate(int node,int l,int r){
-		rep[node*2]=rep[node];
-		rep[node*2+1]=rep[node];
-		prop[node*2]=0;
-		prop[node*2+1]=0;
-		int xx=rep[node];
-		rep[node]=0;
-		int mid=(l+r)/2;
-		tree[node*2]=(mid-l+1)*xx;
-		tree[node*2+1]=(r-(mid+1)+1)*xx;
-	}
-	void propagate2(int node,int l,int r){
-		prop[node*2]+=prop[node];
-		prop[node*2+1]+=prop[node];
-		int xx=prop[node];
-		prop[node]=0;
-		int mid=(l+r)/2;	
-		tree[node*2]+=(mid-l+1)*xx;
-		tree[node*2+1]+=(r-(mid+1)+1)*xx;
-	}
-	void update(int node,int l,int r,int a,int b,int u){
-		if(b<l || a>r) return;
-		if(l>=a && r<=b){
-			tree[node]=(r-l+1)*u;
-			rep[node]=u;
-			prop[node]=0;
-			return;
-		}	
-		if(rep[node]!=0) propagate(node,l,r);
-		propagate2(node,l,r);
-		update(node*2,l,(l+r)/2,a,b,u);
-		update(node*2+1,(l+r)/2 +1,r,a,b,u);
-		tree[node]=tree[node*2]+tree[node*2+1];
-	}
-	void update2(int node,int l,int r,int a,int b,int u){
-		if(b<l || a>r) return;
-		if(l>=a && r<=b){
-			tree[node]+=(r-l+1)*u;
-			prop[node]+=u;
-			return;
-		}
-		if(rep[node]!=0) propagate(node,l,r);
-		propagate2(node,l,r);
-		update2(node*2,l,(l+r)/2,a,b,u);
-		update2(node*2+1,(l+r)/2 +1,r,a,b,u);
-		tree[node]=tree[node*2]+tree[node*2+1];
-	}
-	int query(int node,int l,int r,int a,int b){
-		if(r<a || l>b) return 0;
-		if(l>=a && r<=b) return tree[node];
-		if(rep[node]!=0) propagate(node,l,r);
-		propagate2(node,l,r);
-		return query(node*2,l,(l+r)/2,a,b)+query(node*2+1,(l+r)/2 +1,r,a,b);
-	}
-}sg;
-// Range Maximize
-void propagate(int node,int l,int r){
-    prop[node*2]=max(prop[node*2],prop[node]);
-    prop[node*2+1]=max(prop[node*2+1],prop[node]);
-    int u=prop[node];
-    prop[node]=0;
-    int mid=(l+r)/2;    
-    trmx[node*2]=max(trmx[node*2],u);
-    trmn[node*2]=max(trmn[node*2],u);
-    trmx[node*2+1]=max(trmx[node*2+1],u);
-    trmn[node*2+1]=max(trmn[node*2+1],u);
+struct SegTree {
+    struct Tag {
+        ll set = 0, add = 0;
+        bool has_set = false;
+        bool empty() const { return !has_set && add == 0; }
+    };
+
+    int n;
+    ll tr[4 * N];
+    Tag lz[4 * N];
+
+    // --- Edit only this block for different operations ---
+    static constexpr ll ID = 0;
+    ll merge(ll a, ll b) { return a + b; }
+
+    void apply(int u, int l, int r, const Tag& t) {
+        if (t.has_set) {
+            tr[u] = (r - l + 1) * t.set;
+            lz[u] = {t.set, 0, true};
+        }
+        if (t.add) {
+            tr[u] += (r - l + 1) * t.add;
+            lz[u].add += t.add;
+        }
+    }
+    // -----------------------------------------------------
+
+    void push(int u, int l, int r) {
+        if (lz[u].empty()) return;
+        int m = (l + r) >> 1;
+        apply(u << 1, l, m, lz[u]);
+        apply(u << 1 | 1, m + 1, r, lz[u]);
+        lz[u] = Tag();
+    }
+
+    void build(int u, int l, int r, const ll* a) {
+        lz[u] = Tag();
+        if (l == r) { tr[u] = a ? a[l] : ID; return; }
+        int m = (l + r) >> 1;
+        build(u << 1, l, m, a);
+        build(u << 1 | 1, m + 1, r, a);
+        tr[u] = merge(tr[u << 1], tr[u << 1 | 1]);
+    }
+
+    void upd(int u, int l, int r, int ql, int qr, const Tag& t) {
+        if (qr < l || r < ql) return;
+        if (ql <= l && r <= qr) { apply(u, l, r, t); return; }
+        push(u, l, r);
+        int m = (l + r) >> 1;
+        upd(u << 1, l, m, ql, qr, t);
+        upd(u << 1 | 1, m + 1, r, ql, qr, t);
+        tr[u] = merge(tr[u << 1], tr[u << 1 | 1]);
+    }
+
+    ll qry(int u, int l, int r, int ql, int qr) {
+        if (qr < l || r < ql) return ID;
+        if (ql <= l && r <= qr) return tr[u];
+        push(u, l, r);
+        int m = (l + r) >> 1;
+        return merge(qry(u << 1, l, m, ql, qr), qry(u << 1 | 1, m + 1, r, ql, qr));
+    }
+
+
+    //sg.init(n, a) - works with a C-array ll a[N] or a 1-indexed vector<ll> a(n + 1) via a.data()).
+    void init(int _n, const ll* a = nullptr) { n = _n; build(1, 1, n, a); }
+    void range_set(int l, int r, ll v) { upd(1, 1, n, l, r, {v, 0, true}); }
+    void range_add(int l, int r, ll v) { upd(1, 1, n, l, r, {0, v, false}); }
+    ll query(int l, int r) { return qry(1, 1, n, l, r); }
+} sg;
+//Usage
+sg.init(n, a);          // or sg.init(n) to zero-initialize (safe for multi-test)
+sg.range_set(l, r, 0);  // works cleanly even for 0
+sg.range_add(l, r, 5);
+ll ans = sg.query(l, r);
+
+//Range maximize - min,max query
+static constexpr ll INF = 4e18;
+struct Node { ll mn = INF, mx = -INF; };
+struct Tag {
+    ll mx = -INF;
+    bool empty() const { return mx == -INF; }
+};
+
+static constexpr Node ID = {INF, -INF};
+Node merge(Node a, Node b) { return {min(a.mn, b.mn), max(a.mx, b.mx)}; }
+
+void apply(int u, int l, int r, const Tag& t) {
+    tr[u].mn = max(tr[u].mn, t.mx);
+    tr[u].mx = max(tr[u].mx, t.mx);
+    lz[u].mx = max(lz[u].mx, t.mx);
 }
