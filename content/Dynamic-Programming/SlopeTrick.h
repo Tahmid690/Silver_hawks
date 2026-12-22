@@ -24,11 +24,11 @@ struct SlopeTrick {
 	ll topR() { return sz(R) ? R.top() + addR : INF; }
 	void pushL(ll a) { L.push(a - addL); }
 	void pushR(ll a) { R.push(a - addR); }
-	void addXMinusA(ll a) { // f += max(0, x - a)
+	void addXMinusA(ll a) { // f += max(0, x - a) __/
 		minf += max(0LL, topL() - a);
 		pushL(a); pushR(topL()); L.pop();
 	}
-	void addAMinusX(ll a) { // f += max(0, a - x)
+	void addAMinusX(ll a) { // f += max(0, a - x) \__
 		minf += max(0LL, a - topR());
 		pushR(a); pushL(topR()); R.pop();
 	}
