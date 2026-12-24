@@ -17,61 +17,51 @@
  * Time: O(N+E), where N is the number of boolean variables, and E is the number of clauses.
  * Status: stress-tested
  */
-#pragma once
-
+// 0-indexed variables [0..n-1]; negate variable x with ~x.
+// Time: O(N + M) where N = vars, M = clauses.
 struct TwoSat {
-	int N;
-	vector<vi> gr;
-	vi values; // 0 = false, 1 = true
+    int n, timer = 0;
+    vector<vector<int>> adj;
+    vector<int> val, tin, comp, st;
+    TwoSat(int n = 0) : n(n), adj(2 * n) {}
 
-	TwoSat(int n = 0) : N(n), gr(2*n) {}
+    int add_var() { adj.emplace_back(); adj.emplace_back(); return n++; }
+    void either(int a, int b) {
+        a = max(2 * a, -1 - 2 * a); b = max(2 * b, -1 - 2 * b);
+        adj[a].push_back(b ^ 1); adj[b].push_back(a ^ 1);
+    }
+    void set_val(int a) { either(a, a); }
+    void implies(int a, int b) { either(~a, b); }
+    void add_nand(int a, int b) { either(~a, ~b); }
+    void add_xor(int a, int b) { either(a, b); either(~a, ~b); }
+    void add_eq(int a, int b) { either(a, ~b); either(~a, b); }
 
-	int addVar() { // (optional)
-		gr.emplace_back();
-		gr.emplace_back();
-		return N++;
-	}
+    void at_most_one(const vector<int>& li) {
+        if (li.size() <= 1) return;
+        int cur = ~li[0];
+        for (size_t i = 2; i < li.size(); i++) {
+            int nxt = add_var();
+            either(cur, ~li[i]); either(cur, nxt); either(~li[i], nxt);
+            cur = ~nxt;
+        }
+        either(cur, ~li[1]);
+    }
 
-	void either(int f, int j) {
-		f = max(2*f, -1-2*f);
-		j = max(2*j, -1-2*j);
-		gr[f].push_back(j^1);
-		gr[j].push_back(f^1);
-	}
-	void setValue(int x) { either(x, x); }
+    int dfs(int u) {
+        int low = tin[u] = ++timer, x; st.push_back(u);
+        for (int v : adj[u]) if (!comp[v])
+            low = min(low, tin[v] ? tin[v] : dfs(v));
+        if (low == tin[u]) do {
+            x = st.back(); st.pop_back(); comp[x] = low;
+            if (val[x >> 1] == -1) val[x >> 1] = x & 1;
+        } while (x != u);
+        return tin[u] = low;
+    }
 
-	void atMostOne(const vi& li) { // (optional)
-		if (sz(li) <= 1) return;
-		int cur = ~li[0];
-		rep(i,2,sz(li)) {
-			int next = addVar();
-			either(cur, ~li[i]);
-			either(cur, next);
-			either(~li[i], next);
-			cur = ~next;
-		}
-		either(cur, ~li[1]);
-	}
-
-	vi val, comp, z; int time = 0;
-	int dfs(int i) {
-		int low = val[i] = ++time, x; z.push_back(i);
-		for(int e : gr[i]) if (!comp[e])
-			low = min(low, val[e] ?: dfs(e));
-		if (low == val[i]) do {
-			x = z.back(); z.pop_back();
-			comp[x] = low;
-			if (values[x>>1] == -1)
-				values[x>>1] = x&1;
-		} while (x != i);
-		return val[i] = low;
-	}
-
-	bool solve() {
-		values.assign(N, -1);
-		val.assign(2*N, 0); comp = val;
-		rep(i,0,2*N) if (!comp[i]) dfs(i);
-		rep(i,0,N) if (comp[2*i] == comp[2*i+1]) return 0;
-		return 1;
-	}
+    bool solve() {
+        timer = 0; val.assign(n, -1); tin.assign(2 * n, 0); comp = tin; st.clear();
+        for (int i = 0; i < 2 * n; i++) if (!comp[i]) dfs(i);
+        for (int i = 0; i < n; i++) if (comp[2 * i] == comp[2 * i + 1]) return false;
+        return true;
+    }
 };

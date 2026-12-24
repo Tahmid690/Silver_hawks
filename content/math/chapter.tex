@@ -43,21 +43,16 @@
 $n$th Gray code: $n \oplus (n >> 1)$ \\
 Inverse Gray: $g_0 = n_0$, $g_i = g_{i-1} \oplus n_i$ for $i > 0$
 
-\section{Maximum Divisors}
+\section{Maximum Divisors \& Number of Primes}
 \begin{center}
-\begin{tabular}{l|l}
-Range & Max divisors \\ \hline
-$< 10^1$ & 4 \\
-$< 10^2$ & 12 \\
-$< 10^3$ & 32 \\
-$< 10^4$ & 64 \\
-$< 10^5$ & 128 \\
-$< 10^6$ & 240 \\
-$< 10^8$ & 768 \\
-$< 10^9$ & 1344 \\
-$< 10^{12}$ & 6720 \\
-$< 10^{15}$ & 26880 \\
-$< 10^{18}$ & 103680 \\
+\begin{tabular}{l|r|r||l|r|r}
+Range & Max div & Primes & Range & Max div & Primes \\ \hline
+$< 10^1$ & 4 & 4 & $< 10^7$ & 448 & 664,579 \\
+$< 10^2$ & 12 & 25 & $< 10^8$ & 768 & 5,761,455 \\
+$< 10^3$ & 32 & 168 & $< 10^9$ & 1344 & 50,847,534 \\
+$< 10^4$ & 64 & 1,229 & $< 10^{12}$ & 6720 & 3.76e10 \\
+$< 10^5$ & 128 & 9,592 & $< 10^{15}$ & 26880 & 2.98e13 \\
+$< 10^6$ & 240 & 78,498 & $< 10^{18}$ & 103680 & 2.47e16 \\
 \end{tabular}
 \end{center}
 
