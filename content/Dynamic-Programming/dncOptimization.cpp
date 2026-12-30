@@ -7,31 +7,44 @@
  * Time: 
  * Status: 
  */
-vector<ll> dp_prev,dp_cur;
-inline ll cost(int l, int r){
+vector<ll> dp_prev, dp_cur;
+int curL = 1, curR = 0;
+ll cur_cost = 0;
+inline void add(int idx) { /* update cur_cost */ }
+inline void rem(int idx) { /* update cur_cost */ }
+inline ll cost(int l, int r) {
+    while (curL > l) add(--curL);
+    while (curR < r) add(++curR);
+    while (curL < l) rem(curL++);
+    while (curR > r) rem(curR--);
+    return cur_cost;
 }
-void compute(int L,int R,int optL,int optR){
-    if(L>R) return;
-    int mid=(L+R)>>1;
-    ll bv=INF; int bj=0;
-    int up=min(mid-1,optR);
-    for(int j=optL;j<=up;j++){
-        ll v=dp_prev[j]+cost(j+1,mid);
-        if(v<bv){bv=v;bj=j;}
+void compute(int l, int r, int optl, int optr) {
+    if (l > r) return;
+    int mid = (l + r) >> 1;
+    ll best_val = INF;
+    int opt = optl;
+    int hi = min(mid, optr);
+    for (int j = optl; j <= hi; ++j) {
+        if (dp_prev[j - 1] == INF) continue;
+        ll val = dp_prev[j - 1] + cost(j, mid);
+        if (val < best_val) {
+            best_val = val;
+            opt = j;
+        }
     }
-    dp_cur[mid]=bv;
-    compute(L,mid-1,optL,bj);
-    compute(mid+1,R,bj,optR);
+    dp_cur[mid] = best_val;
+    compute(l, mid - 1, optl, opt);
+    compute(mid + 1, r, opt, optr);
 }
-void dnc_solve(){
-    dp_prev.assign(n+1,INF);
-    dp_cur.assign(n+1,INF);
-    dp_prev[1]=cost(1,1);
-    for(int i=2;i<=n;i++) dp_prev[i]=cost(1,i);
-    for(int k=2;k<=K;k++){
-        fill(dp_cur.begin(),dp_cur.end(),INF);
-        compute(1,n,1,n-1);
+ll solve_dnc() {
+    dp_prev.assign(n + 1, INF);
+    dp_cur.assign(n + 1, INF);
+    dp_prev[0] = 0;
+    for (int layer = 1; layer <= k; ++layer) {
+        fill(dp_cur.begin(), dp_cur.end(), INF);
+        compute(layer, n, layer, n); // assumes non-empty segments
         dp_prev.swap(dp_cur);
     }
+    return dp_prev[n];
 }
-dnc_solve(); cout << dp_prev[n] << endl;
